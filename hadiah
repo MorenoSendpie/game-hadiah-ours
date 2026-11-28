@@ -3,30 +3,51 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Game Tangkap Hadiah</title>
+<title>Lawan Boss Member Ours</title>
 <style>
-  * { box-sizing: border-box; }
+  * { box-sizing:border-box; }
   body { margin:0; min-height:100vh; display:flex; justify-content:center; align-items:center;
-         padding:16px; font-family:system-ui,sans-serif; background:#2d1b69; color:#fff; text-align:center; }
+         padding:16px; font-family:system-ui,sans-serif; background:#171329; color:#fff; text-align:center; }
   main { width:100%; max-width:420px; }
-  #arena { position:relative; height:360px; margin:16px 0; background:#ffffff18; border-radius:20px; overflow:hidden; }
-  #kado { position:absolute; display:none; width:70px; height:70px; font-size:46px; background:none;
-          border:0; padding:0; cursor:pointer; touch-action:manipulation; }
-  .tombol { display:inline-block; padding:14px 28px; border:0; border-radius:99px; background:#ffd43b;
-            color:#222; font-size:17px; font-weight:bold; text-decoration:none; cursor:pointer; }
-  #hadiah { display:none; }
+  .kartu { background:#ffffff14; border-radius:16px; padding:14px; margin:10px 0; }
+  .muka { font-size:52px; }
+  .bar { height:14px; margin:8px 0; background:#000a; border-radius:9px; overflow:hidden; }
+  .bar div { height:100%; width:100%; transition:width .3s; }
+  #barBoss { background:#ff5964; }
+  #barKamu { background:#4ade80; }
+  #log { min-height:76px; line-height:1.5; }
+  #aksi { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .tombol { padding:14px 10px; border:0; border-radius:12px; background:#ffd43b; color:#222;
+            font-size:16px; font-weight:bold; text-decoration:none; cursor:pointer; display:inline-block; }
+  .tombol:disabled { opacity:.35; cursor:default; }
+  #hadiah, #ulang { display:none; }
   #alamat { word-break:break-all; font-size:13px; opacity:.8; }
 </style>
 </head>
 <body>
 <main>
-  <h1>🎁 Tangkap Hadiah</h1>
-  <p id="info">Tangkap 10 kado dalam 15 detik!</p>
-  <p>Skor: <b id="skor">0</b>/10 &nbsp; Waktu: <b id="waktu">15</b></p>
-  <div id="arena"><button id="kado" aria-label="Tangkap kado">🎁</button></div>
-  <button id="mulai" class="tombol">Mulai</button>
+  <h2>⚔️ Lawan Boss</h2>
+  <div class="kartu">
+    <div class="muka">👹</div>
+    <b>Member Ours</b>
+    <div class="bar"><div id="barBoss"></div></div>
+    HP <span id="hpBoss"></span>
+  </div>
+  <div class="kartu">
+    <b>🧑 Kamu</b>
+    <div class="bar"><div id="barKamu"></div></div>
+    HP <span id="hpKamu"></span>
+  </div>
+  <div class="kartu" id="log" aria-live="polite"></div>
+  <div id="aksi">
+    <button class="tombol" id="serang">⚔️ Serang</button>
+    <button class="tombol" id="skill"></button>
+    <button class="tombol" id="heal"></button>
+    <button class="tombol" id="tahan">🛡️ Bertahan</button>
+  </div>
+  <button class="tombol" id="ulang">Coba Lagi</button>
   <div id="hadiah">
-    <p>🎉 Selamat, kamu menang!</p>
+    <p>🎉 Member Ours berhasil dikalahkan!</p>
     <a id="klaim" class="tombol" target="_blank" rel="noopener noreferrer">Buka DANA Kaget</a>
     <p id="alamat"></p>
   </div>
@@ -37,48 +58,78 @@
 const LINK_HADIAH = "TEMPEL_LINK_DI_SINI";
 // ========================================================
 
-const TARGET = 10, DURASI = 15;
+const HP_BOSS = 220, HP_KAMU = 100;
 const el = id => document.getElementById(id);
-let skor, sisa, timer;
+const acak = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+let boss, kamu, skill, heal, giliran, siapJurus;
 
-function pindahKado() {
-  const a = el("arena"), k = el("kado");
-  k.style.left = Math.random() * (a.clientWidth - 70) + "px";
-  k.style.top = Math.random() * (a.clientHeight - 70) + "px";
+function tampil(pesan) {
+  el("hpBoss").textContent = boss + "/" + HP_BOSS;
+  el("hpKamu").textContent = kamu + "/" + HP_KAMU;
+  el("barBoss").style.width = boss / HP_BOSS * 100 + "%";
+  el("barKamu").style.width = kamu / HP_KAMU * 100 + "%";
+  el("skill").textContent = "🔥 Skill (" + skill + ")";
+  el("heal").textContent = "🧪 Heal (" + heal + ")";
+  el("skill").disabled = skill === 0;
+  el("heal").disabled = heal === 0;
+  el("log").innerHTML = pesan;
 }
 
-el("mulai").onclick = () => {
-  skor = 0; sisa = DURASI;
-  el("skor").textContent = skor;
-  el("waktu").textContent = sisa;
-  el("info").textContent = "Ayo, tangkap!";
-  el("mulai").style.display = "none";
-  el("kado").style.display = "block";
-  pindahKado();
-  timer = setInterval(() => {
-    el("waktu").textContent = --sisa;
-    if (sisa <= 0) selesai(false);
-  }, 1000);
-};
+function mulai() {
+  boss = HP_BOSS; kamu = HP_KAMU; skill = 3; heal = 3; giliran = 0; siapJurus = false;
+  el("aksi").style.display = "grid";
+  el("ulang").style.display = "none";
+  tampil("Member Ours menantangmu! Pilih aksimu.");
+}
 
-el("kado").onclick = () => {
-  el("skor").textContent = ++skor;
-  if (skor >= TARGET) selesai(true);
-  else pindahKado();
-};
-
-function selesai(menang) {
-  clearInterval(timer);
-  el("kado").style.display = "none";
-  if (!menang) {
-    el("info").textContent = "Waktu habis, coba lagi ya!";
-    el("mulai").textContent = "Main Lagi";
-    el("mulai").style.display = "inline-block";
-    return;
+function main(aksi) {
+  if (boss <= 0 || kamu <= 0) return;
+  let pesan = "", dmg = 0;
+  if (aksi === "serang") dmg = acak(14, 20);
+  if (aksi === "skill") { skill--; dmg = acak(32, 42); }
+  if (aksi === "heal") {
+    heal--;
+    const tambah = Math.min(40, HP_KAMU - kamu);
+    kamu += tambah;
+    pesan = "🧪 HP kamu bertambah " + tambah + ".";
   }
-  el("arena").style.display = "none";
+  if (aksi === "tahan") pesan = "🛡️ Kamu bertahan.";
+  if (dmg) {
+    boss = Math.max(0, boss - dmg);
+    pesan = "💥 Kamu memberi " + dmg + " damage.";
+  }
+  if (boss === 0) return menang(pesan);
+
+  giliran++;
+  let kena = 0;
+  if (siapJurus) {
+    kena = acak(40, 48);
+    siapJurus = false;
+    pesan += "<br>☄️ Jurus besar! ";
+  } else if (giliran % 4 === 3) {
+    siapJurus = true;
+    pesan += "<br>⚠️ <b>Member Ours menyiapkan jurus besar! Bertahan!</b>";
+  } else {
+    kena = acak(11, 17);
+    pesan += "<br>👊 Member Ours menyerang. ";
+  }
+  if (kena) {
+    if (aksi === "tahan") kena = Math.ceil(kena / 4);
+    kamu = Math.max(0, kamu - kena);
+    pesan += "Kamu kena " + kena + " damage.";
+  }
+  if (kamu === 0) {
+    pesan += "<br><b>💀 Kamu kalah!</b>";
+    el("aksi").style.display = "none";
+    el("ulang").style.display = "inline-block";
+  }
+  tampil(pesan);
+}
+
+function menang(pesan) {
+  tampil(pesan + "<br><b>🏆 Kamu menang!</b>");
+  el("aksi").style.display = "none";
   el("hadiah").style.display = "block";
-  el("info").textContent = "";
   if (LINK_HADIAH.startsWith("https://")) {
     el("klaim").href = LINK_HADIAH;
     el("alamat").textContent = LINK_HADIAH;
@@ -87,6 +138,10 @@ function selesai(menang) {
     el("alamat").textContent = "Link hadiah belum dipasang.";
   }
 }
+
+["serang", "skill", "heal", "tahan"].forEach(a => el(a).onclick = () => main(a));
+el("ulang").onclick = mulai;
+mulai();
 </script>
 </body>
 </html>
