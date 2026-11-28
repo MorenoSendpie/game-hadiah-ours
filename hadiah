@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Tangkap Hadiah</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; justify-content:center; align-items:center;
+         padding:16px; font-family:system-ui,sans-serif; background:#2d1b69; color:#fff; text-align:center; }
+  main { width:100%; max-width:420px; }
+  #arena { position:relative; height:360px; margin:16px 0; background:#ffffff18; border-radius:20px; overflow:hidden; }
+  #kado { position:absolute; display:none; width:70px; height:70px; font-size:46px; background:none;
+          border:0; padding:0; cursor:pointer; touch-action:manipulation; }
+  .tombol { display:inline-block; padding:14px 28px; border:0; border-radius:99px; background:#ffd43b;
+            color:#222; font-size:17px; font-weight:bold; text-decoration:none; cursor:pointer; }
+  #hadiah { display:none; }
+  #alamat { word-break:break-all; font-size:13px; opacity:.8; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎁 Tangkap Hadiah</h1>
+  <p id="info">Tangkap 10 kado dalam 15 detik!</p>
+  <p>Skor: <b id="skor">0</b>/10 &nbsp; Waktu: <b id="waktu">15</b></p>
+  <div id="arena"><button id="kado" aria-label="Tangkap kado">🎁</button></div>
+  <button id="mulai" class="tombol">Mulai</button>
+  <div id="hadiah">
+    <p>🎉 Selamat, kamu menang!</p>
+    <a id="klaim" class="tombol" target="_blank" rel="noopener noreferrer">Buka DANA Kaget</a>
+    <p id="alamat"></p>
+  </div>
+</main>
+
+<script>
+// ===== GANTI BAGIAN INI DENGAN LINK DANA KAGET KAMU =====
+const LINK_HADIAH = "TEMPEL_LINK_DI_SINI";
+// ========================================================
+
+const TARGET = 10, DURASI = 15;
+const el = id => document.getElementById(id);
+let skor, sisa, timer;
+
+function pindahKado() {
+  const a = el("arena"), k = el("kado");
+  k.style.left = Math.random() * (a.clientWidth - 70) + "px";
+  k.style.top = Math.random() * (a.clientHeight - 70) + "px";
+}
+
+el("mulai").onclick = () => {
+  skor = 0; sisa = DURASI;
+  el("skor").textContent = skor;
+  el("waktu").textContent = sisa;
+  el("info").textContent = "Ayo, tangkap!";
+  el("mulai").style.display = "none";
+  el("kado").style.display = "block";
+  pindahKado();
+  timer = setInterval(() => {
+    el("waktu").textContent = --sisa;
+    if (sisa <= 0) selesai(false);
+  }, 1000);
+};
+
+el("kado").onclick = () => {
+  el("skor").textContent = ++skor;
+  if (skor >= TARGET) selesai(true);
+  else pindahKado();
+};
+
+function selesai(menang) {
+  clearInterval(timer);
+  el("kado").style.display = "none";
+  if (!menang) {
+    el("info").textContent = "Waktu habis, coba lagi ya!";
+    el("mulai").textContent = "Main Lagi";
+    el("mulai").style.display = "inline-block";
+    return;
+  }
+  el("arena").style.display = "none";
+  el("hadiah").style.display = "block";
+  el("info").textContent = "";
+  if (LINK_HADIAH.startsWith("https://")) {
+    el("klaim").href = LINK_HADIAH;
+    el("alamat").textContent = LINK_HADIAH;
+  } else {
+    el("klaim").style.display = "none";
+    el("alamat").textContent = "Link hadiah belum dipasang.";
+  }
+}
+</script>
+</body>
+</html>
