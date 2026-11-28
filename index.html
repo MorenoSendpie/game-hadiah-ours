@@ -20,15 +20,22 @@
   .tombol { padding:14px 10px; border:0; border-radius:12px; background:#ffd43b; color:#222;
             font-size:16px; font-weight:bold; text-decoration:none; cursor:pointer; display:inline-block; }
   .tombol:disabled { opacity:.35; cursor:default; }
-  #hadiah, #ulang { display:none; }
+  #hadiah, #ulang, #arena { display:none; }
+  #teks { line-height:1.7; }
+  #pilihan { display:grid; gap:8px; }
   #alamat { word-break:break-all; font-size:13px; opacity:.8; }
 </style>
 </head>
 <body>
 <main>
   <h2>⚔️ Lawan Boss</h2>
+  <div id="cerita">
+    <div class="kartu" id="teks" aria-live="polite"></div>
+    <div id="pilihan"></div>
+  </div>
+  <div id="arena">
   <div class="kartu">
-    <div class="muka">👹</div>
+    <div class="muka" id="muka">👹</div>
     <b>Member Ours</b>
     <div class="bar"><div id="barBoss"></div></div>
     HP <span id="hpBoss"></span>
@@ -46,8 +53,9 @@
     <button class="tombol" id="tahan">🛡️ Bertahan</button>
   </div>
   <button class="tombol" id="ulang">Coba Lagi</button>
+  </div>
   <div id="hadiah">
-    <p>🎉 Member Ours berhasil dikalahkan!</p>
+    <p>📜 <b>Tamat.</b><br>🎉 Member Ours menyerah, dan peti daget berhasil kamu rebut kembali!</p>
     <a id="klaim" class="tombol" target="_blank" rel="noopener noreferrer">Buka DANA Kaget</a>
     <p id="alamat"></p>
   </div>
@@ -61,7 +69,53 @@ const LINK_HADIAH = "TEMPEL_LINK_DI_SINI";
 const HP_BOSS = 220, HP_KAMU = 100;
 const el = id => document.getElementById(id);
 const acak = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-let boss, kamu, skill, heal, giliran, siapJurus;
+let boss, kamu, skill, heal, giliran, siapJurus, bonus, tameng, fase2, tas;
+
+// ===== ALUR CERITA (teksnya boleh kamu ubah) =====
+const CERITA = [
+  { teks:"📜 <b>Bab 1: Daget yang Hilang</b><br>Peti daget dibawa kabur <b>Member Ours</b>. Katanya cuma \"pinjam bentar\". Kamu pun ditunjuk buat merebutnya, soalnya yang lain pura-pura offline.",
+    pilihan:[["Yaudah, berangkat!"]] },
+  { teks:"😎 <b>Bab 2: Tawaran Mencurigakan</b><br>Moreno muncul sambil senyum-senyum.<br>\"Mau dapet daget sekarang?\"",
+    pilihan:[
+      ["🤑 Mau banget!", () => "😤 <b>Moreno:</b> \"kalahin dulu bossnya sialan!\""],
+      ["😇 Nggak, aku mau berjuang", () => "🤨 <b>Moreno:</b> \"Tumben bener. Yaudah sana.\""]] },
+  { teks:"🏚️ <b>Bab 3: Gudang Berdebu</b><br>Kamu boleh bawa satu barang. Sisanya katanya \"masih dipakai emak\".",
+    pilihan:[
+      ["🗡️ Pedang karatan", () => { bonus = 4; tas = "Pedang karatan: damage +4"; }],
+      ["🍳 Tutup panci", () => { tameng = 4; tas = "Tutup panci: damage yang diterima berkurang 4"; }],
+      ["🎒 Tas isi jamu", () => { heal++; tas = "Jamu: Heal +1"; }]] },
+  { teks:"🌲 <b>Bab 4: Hutan Bercabang</b><br><b>Dimas</b> rebahan di tengah jalan. \"Tolongin dong, aku capek abis rebahan.\" Di sebelahnya ada jalan pintas yang gelap.",
+    pilihan:[
+      ["🤝 Tolongin Dimas", () => { skill++; return "Sebagai balasan, Dimas mengajarimu <b>Jurus Rebahan Maut</b>. Nggak masuk akal, tapi ampuh. <b>Skill +1!</b>"; }],
+      ["🌑 Lewat jalan pintas", () => { kamu -= 15; heal++; return "Kamu kepeleset kulit pisang (HP -15), tapi nemu ramuan. <b>Heal +1!</b>"; }]] },
+  { teks:"🏰 <b>Bab 5: Markas Member Ours</b><br>\"Mau daget? Langkahi dulu aku! Tapi jangan beneran dilangkahi, nggak sopan.\"",
+    pilihan:[["⚔️ Gelud!"]] }
+];
+
+function bab(i) {
+  if (i === CERITA.length) {
+    el("cerita").style.display = "none";
+    el("arena").style.display = "block";
+    tampil("Pertarungan dimulai! " + (tas || ""));
+    return;
+  }
+  layar(CERITA[i].teks, CERITA[i].pilihan.map(([label, efek]) => [label, () => {
+    const hasil = efek && efek();
+    if (hasil) layar(hasil, [["Lanjut", () => bab(i + 1)]]);
+    else bab(i + 1);
+  }]));
+}
+
+function layar(teks, tombol) {
+  el("teks").innerHTML = teks;
+  el("pilihan").replaceChildren(...tombol.map(([label, aksi]) => {
+    const b = document.createElement("button");
+    b.className = "tombol";
+    b.textContent = label;
+    b.onclick = aksi;
+    return b;
+  }));
+}
 
 function tampil(pesan) {
   el("hpBoss").textContent = boss + "/" + HP_BOSS;
@@ -77,9 +131,13 @@ function tampil(pesan) {
 
 function mulai() {
   boss = HP_BOSS; kamu = HP_KAMU; skill = 3; heal = 3; giliran = 0; siapJurus = false;
+  bonus = 0; tameng = 0; fase2 = false; tas = "";
+  el("cerita").style.display = "block";
+  el("arena").style.display = "none";
   el("aksi").style.display = "grid";
   el("ulang").style.display = "none";
-  tampil("Member Ours menantangmu! Pilih aksimu.");
+  el("muka").textContent = "👹";
+  bab(0);
 }
 
 function main(aksi) {
@@ -98,7 +156,17 @@ function main(aksi) {
     boss = Math.max(0, boss - dmg);
     pesan = "💥 Kamu memberi " + dmg + " damage.";
   }
+  if (dmg && bonus) {
+    const ekstra = Math.min(bonus, boss);
+    boss -= ekstra;
+    pesan += " (+" + ekstra + " dari pedang)";
+  }
   if (boss === 0) return menang(pesan);
+  if (!fase2 && boss <= HP_BOSS / 2) {
+    fase2 = true;
+    el("muka").textContent = "👿";
+    pesan += "<br>🔥 <b>FASE 2! Member Ours mengamuk, serangannya makin sakit!</b>";
+  }
 
   giliran++;
   let kena = 0;
@@ -110,10 +178,11 @@ function main(aksi) {
     siapJurus = true;
     pesan += "<br>⚠️ <b>Member Ours menyiapkan jurus besar! Bertahan!</b>";
   } else {
-    kena = acak(11, 17);
+    kena = fase2 ? acak(14, 20) : acak(11, 17);
     pesan += "<br>👊 Member Ours menyerang. ";
   }
   if (kena) {
+    kena -= tameng;
     if (aksi === "tahan") kena = Math.ceil(kena / 4);
     kamu = Math.max(0, kamu - kena);
     pesan += "Kamu kena " + kena + " damage.";
