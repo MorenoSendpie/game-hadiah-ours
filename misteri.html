@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vila Daget Berdarah</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; background:#12101a; color:#eee; font-family:system-ui,sans-serif; line-height:1.6; }
+  main { max-width:480px; margin:auto; padding:16px; }
+  h1 { text-align:center; color:#ff4d8d; font-size:24px; }
+  h2 { font-size:18px; color:#ffd43b; }
+  .kartu { background:#ffffff12; border-radius:14px; padding:2px 14px; margin:10px 0; }
+  button, .tombol { display:block; width:100%; margin:8px 0; padding:13px; border:0; border-radius:12px;
+    background:#ffd43b; color:#222; font-size:15px; font-weight:bold; text-align:center; text-decoration:none; cursor:pointer; }
+  button.periksa { background:#2f2b45; color:#fff; text-align:left; }
+  button.periksa.sudah { opacity:.55; }
+  button:disabled { opacity:.35; }
+  button.aktif { background:#ff4d8d; color:#fff; outline:3px solid #fff; }
+  .menu { display:grid; grid-template-columns:1fr 1fr; gap:0 8px; }
+  select { width:100%; padding:12px; border-radius:10px; font-size:15px; }
+  summary { cursor:pointer; color:#7dd3fc; margin:12px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🔪 Vila Daget Berdarah</h1>
+  <div id="isi"></div>
+</main>
+
+<script>
+// ===== GANTI BAGIAN INI DENGAN LINK DANA KAGET KAMU =====
+const LINK_HADIAH = "https://link.dana.id/danakaget?c=spzzu8ap4&r=h2nzDq&orderId=20261129101214995215010300166465410651039";
+// ========================================================
+
+// Titik periksa: [id, nama, isi, syarat (id petunjuk yang harus ditemukan dulu)]
+const RUANG = {
+ "📚 Perpustakaan": [
+  ["jasad","Sekitar tubuh Moreno","Tidak ada luka yang bisa langsung dikenali. Jam tangannya masih berjalan normal. Di tangannya ada sobekan kertas bertuliskan \"...utang...\"."],
+  ["meja","Meja baca","Ada buku resep, bungkus permen, dan HP Moreno. Chat terakhirnya ke grup pukul 22.15: \"Aku di perpus. Daget nyusul ya.\""],
+  ["rak","Rak buku","Beberapa buku jatuh. Di celah belakang rak, yang tidak kelihatan dari pintu maupun dari tengah ruangan, ada <b>pecahan keramik biru</b>."],
+  ["buku","Buku-buku yang jatuh","Di salah satu buku terselip sisa sobekan kertas: \"Dimas, utang cilokmu lunas ya. Santai aja.\"","jasad"]],
+ "🛋️ Ruang Tengah": [
+  ["kartu","Meja kartu","Kartu berserakan dan ada skor: Faru menang berkali-kali. Tidak ada catatan jam."],
+  ["sofa","Sofa","Ada kompres es yang sudah mencair dan perban bekas."],
+  ["gitar","Sudut gitar","Gitar Joe kehilangan satu senar."],
+  ["senar","Kotak di bawah meja","Senar gitar yang putus ada di sini, bersama bungkus senar baru. Ujungnya melengkung, putus saat disetem.","gitar"]],
+ "🍳 Dapur": [
+  ["teko","Meja dapur","Ada teko, beberapa cangkir bekas, dan toples gula yang terbuka."],
+  ["sampah","Tempat sampah","Tisu bernoda merah! Baunya... saus sambal."],
+  ["kulkas","Pintu kulkas","Daftar piket: \"Masak: Mar. Cuci piring: Rusdi (kabur terus).\""]],
+ "🌿 Taman": [
+  ["jejak","Jalan setapak","Jejak kaki berlumpur menuju gudang kecil, lalu kembali ke pintu belakang."],
+  ["gudang","Gudang kecil","Ada kotak berisi kue ulang tahun dan kartu: \"Buat Faru, dari Rusdi. Jangan bilang-bilang.\"","jejak"],
+  ["pot","Deretan pot","Pot-pot lama berwarna cokelat. Semuanya utuh."]],
+ "🛏️ Lorong Kamar": [
+  ["koper","Depan kamar Miwa","Koper terbuka berisi baju dan banyak camilan."],
+  ["kertas","Tempat sampah lorong","Gumpalan kertas: latihan surat permintaan maaf tanpa nama. \"Maaf aku diam-diam makan jajanmu...\""],
+  ["jendela","Jendela lorong","Jendela terkunci. Di luar hujan baru berhenti."]]
+};
+
+const NAMA = ["Dimas","Faru","Joe","Gebi","Miwa","Ciju","Rusdi","Sea","Mar"];
+const TANYA = { rasa:"💭 Perasaanmu sekarang?", pendapat:"🤔 Menurutmu apa yang terjadi?", alibi:"🕙 Kamu di mana jam 22.15–23.00?" };
+const ORANG = {
+ Dimas:{ rasa:"\"Syok. Tadi sore aku masih debat sama dia soal utang cilok.\"", pendapat:"\"Aku takut dikira pelaku gara-gara utang itu.\"", alibi:"\"Main kartu sama Faru, tapi aku sempat ke toilet sekitar 10 menit.\"" },
+ Faru:{ rasa:"\"Masih gemetaran. Aku yang pertama nemuin dia jam 23.00.\"", pendapat:"\"Rusdi mencurigakan. Dari tadi bisik-bisik sendiri.\" (cuma dugaan)", alibi:"\"Main kartu sama Dimas. Waktu dia ke toilet, aku sendirian.\"",
+   extra:[["pintu","Waktu menemukan Moreno, apa yang kamu lakukan?","\"Aku cuma lihat dari pintu, langsung kututup dan kukunci. Kuncinya kupegang terus. Nggak ada yang masuk atau ngintip. Ke yang lain aku cuma bilang Moreno meninggal.\"","jasad"]] },
+ Joe:{ rasa:"\"Sedih. Dia janji mau dengerin lagu baruku.\"", pendapat:"\"Mungkin ada yang kesal gara-gara dia pamer daget terus.\"", alibi:"\"Di kamar, nyetem gitar sampai senarnya putus.\"",
+   extra:[["suara","Kamu dengar sesuatu dari kamar?","\"Sekitar setengah sebelas ada bunyi benda pecah. Kukira piring di bawah.\"","senar"]] },
+ Gebi:{ rasa:"\"Nggak nyangka. Aku sampai nggak bisa mikir.\"", pendapat:"\"Mungkin dia jatuh sendiri. Kepeleset, terus nyenggol vas biru itu. Kan dia ceroboh.\"", alibi:"\"Dari 21.45 sampai 23.00 aku di dapur bikin teh. Seharian ini aku sama sekali nggak ke perpustakaan.\"",
+   extra:[["teh","Ada yang lihat kamu di dapur?","\"Nggak ada. Kan lagi pada sibuk sendiri.\"","teko"]] },
+ Miwa:{ rasa:"\"Takut. Aku nggak mau tidur sendirian malam ini.\"", pendapat:"\"Dimas kan punya urusan utang sama dia?\"", alibi:"\"Di kamar, ngemil sambil nonton.\"",
+   extra:[["maaf","Surat permintaan maaf itu punyamu?","\"Iya... aku makan jajan Sea diam-diam. Jangan bilang dia!\"","kertas"]] },
+ Ciju:{ rasa:"\"Campur aduk. Kakiku sakit, sekarang hatiku juga.\"", pendapat:"\"Aku nggak tahu. Tapi tadi lorong sepi banget.\"", alibi:"\"Di sofa kamar, ngompres kaki. Sendirian.\"",
+   extra:[["kaki","Kompres di ruang tengah punyamu?","\"Iya, yang pertama. Habis itu aku pindah ke kamar sambil ngesot. Memalukan.\"","sofa"]] },
+ Rusdi:{ rasa:"\"Deg-degan... aku lagi nyimpen rahasia, tapi bukan soal ini.\"", pendapat:"\"Joe tadi kelihatan bete, sih.\"", alibi:"\"Di luar sebentar. Ada urusan.\"",
+   extra:[["kue","Soal kue di gudang?","\"Ketahuan deh. Aku ke gudang nyiapin kejutan ulang tahun Faru. Jangan kasih tahu dia!\"","gudang"]] },
+ Sea:{ rasa:"\"Kesal sama diri sendiri. Harusnya aku nemenin dia.\"", pendapat:"\"Aku nggak mau asal nuduh.\"", alibi:"\"Setelah dari perpus sebentar jam 22.00, aku ke balkon sendirian.\"",
+   extra:[["vas","Kamu tahu soal pecahan keramik biru?","\"Itu vas biru kejutan buat Moreno! Kubawa dalam tas tertutup dan kutaruh di perpus jam 22.00 tepat. Sebelumnya nggak pernah kukeluarin dan nggak kuceritain ke siapa pun. Perpus waktu itu kosong.\"","rak"]] },
+ Mar:{ rasa:"\"Lemas. Barusan kita masih makan bareng.\"", pendapat:"\"Miwa gelisah banget, ada yang dia sembunyiin.\"", alibi:"\"Teleponan sama ibuku di teras depan.\"",
+   extra:[["noda","Tisu merah di dapur itu apa?","\"Bekas aku bersihin sambal habis makan malam.\"","sampah"]] }
+};
+
+// Jawaban benar
+const PELAKU = "Gebi";
+const ALASAN_BENAR = ["Gebi:pendapat", "Sea:vas"];
+
+const el = id => document.getElementById(id);
+let punya; // petunjuk yang sudah didapat: id -> teks
+
+function buat(tag, isi, kelas) {
+  const e = document.createElement(tag);
+  e.innerHTML = isi;
+  if (kelas) e.className = kelas;
+  return e;
+}
+function tombol(label, aksi, kelas) {
+  const b = buat("button", label, kelas);
+  b.onclick = aksi;
+  return b;
+}
+function ganti(...anak) { el("isi").replaceChildren(...anak); window.scrollTo(0, 0); }
+function menu(daftar) {
+  const d = buat("div", "", "menu");
+  d.append(...daftar);
+  return d;
+}
+
+function peta() {
+  ganti(buat("div", "<p>Jelajahi sepuasnya. Petunjuk baru bisa muncul setelah kamu menemukan hal lain, jadi <b>datangi lagi ruangan dan orang yang sama</b>.</p>", "kartu"),
+    buat("h2", "🚪 Ruangan"), menu(Object.keys(RUANG).map(r => tombol(r, () => ruang(r)))),
+    buat("h2", "🗣️ Tanya Orang"), menu(NAMA.map(n => tombol(n, () => orang(n)))),
+    tombol("📓 Buku Catatan (" + Object.keys(punya).length + ")", catatan),
+    tombol("⚖️ Mulai Penghakiman", sidang));
+}
+
+// Halaman dengan daftar hal yang bisa diperiksa atau ditanyakan
+function jelajah(judul, daftar) {
+  const hasil = buat("div", "");
+  const pilihan = daftar.filter(x => !x[3] || punya[x[3]]).map(([id, label, isi]) =>
+    tombol(label, () => {
+      punya[id] = "<b>" + judul + " · " + label + "</b><br>" + isi;
+      hasil.replaceChildren(buat("div", "<p>" + isi + "</p>", "kartu"));
+      segarkan();
+    }, "periksa"));
+  const wadah = buat("div", "");
+  const jumlah = pilihan.length;
+  // Munculkan pilihan yang baru terbuka tanpa harus keluar dulu
+  function segarkan() {
+    if (daftar.filter(x => !x[3] || punya[x[3]]).length > jumlah) {
+      const pesan = hasil.firstChild;
+      jelajah(judul, daftar);
+      el("isi").children[2].append(pesan);
+    }
+  }
+  wadah.append(...pilihan);
+  ganti(buat("h2", judul), wadah, hasil, tombol("⬅️ Kembali", peta));
+}
+
+function ruang(r) { jelajah(r, RUANG[r]); }
+function orang(n) {
+  const o = ORANG[n];
+  const daftar = Object.keys(TANYA).map(k => [n + ":" + k, TANYA[k], o[k]]);
+  (o.extra || []).forEach(([k, label, isi, syarat]) => daftar.push([n + ":" + k, label, isi, syarat]));
+  jelajah("🗣️ " + n, daftar);
+}
+
+function catatan() {
+  const isi = Object.values(punya).map(t => buat("div", "<p>" + t + "</p>", "kartu"));
+  ganti(buat("h2", "📓 Buku Catatan"), ...(isi.length ? isi : [buat("p", "Belum ada petunjuk.")]), tombol("⬅️ Kembali", peta));
+}
+
+// Memecah catatan menjadi asal (ruangan/orang), judul, dan isi
+function urai(id) {
+  const [kepala, isi] = punya[id].split("<br>");
+  const [asal, label] = kepala.replace(/<\/?b>/g, "").split(" · ");
+  return { asal, label, isi };
+}
+
+function sidang() {
+  let siapa = "", asal = "", alasan = "";
+  const wadah = buat("div", "");
+
+  function grup(judul, daftar, terpilih, saatPilih) {
+    const tombolnya = daftar.map(([teks, nilai]) => {
+      const b = tombol(teks, () => saatPilih(nilai), nilai === terpilih ? "aktif" : "periksa");
+      b.setAttribute("aria-pressed", nilai === terpilih);
+      return b;
+    });
+    return [buat("p", "<b>" + judul + "</b>"), menu(tombolnya)];
+  }
+
+  // Gambar ulang tanpa memindahkan posisi layar
+  function gambar() {
+    const posisi = window.scrollY;
+    const semua = Object.keys(punya);
+    const daftarAsal = [...new Set(semua.map(id => urai(id).asal))];
+    const isi = [
+      ...grup("1. Siapa pelakunya?", NAMA.map(n => [n, n]), siapa, v => { siapa = v; gambar(); }),
+      ...grup("2. Buktinya dari mana?", daftarAsal.map(x => [x, x]), asal,
+              v => { asal = v; alasan = ""; gambar(); })
+    ];
+    if (!semua.length) isi.push(buat("p", "Belum ada petunjuk. Selidiki dulu."));
+    if (asal) {
+      const cocok = semua.filter(id => urai(id).asal === asal);
+      const bukti = grup("3. Pilih satu bukti", cocok.map(id => [urai(id).label, id]), alasan,
+                         v => { alasan = v; gambar(); });
+      bukti[1].className = "";
+      isi.push(...bukti);
+    }
+    const peringatan = buat("p", "");
+    if (alasan) {
+      const u = urai(alasan);
+      isi.push(buat("div", "<p><b>Vonismu:</b> " + (siapa || "(pilih pelaku)") + "<br><b>Bukti:</b> " + u.asal + " · " + u.label + "</p><p>" + u.isi + "</p>", "kartu"));
+    }
+    isi.push(peringatan,
+      tombol("Kunci Vonis 🔒", () => {
+        if (!siapa || !alasan) { peringatan.textContent = "Pilih nama dan buktinya dulu."; return; }
+        // Bukti hanya sah kalau ucapan pelaku soal vas sudah didengar
+        if (siapa === PELAKU && ALASAN_BENAR.includes(alasan) && punya["Gebi:pendapat"]) menang(); else kalah();
+      }),
+      tombol("⬅️ Selidiki lagi", peta, "periksa"));
+    wadah.replaceChildren(...isi);
+    window.scrollTo(0, posisi);
+  }
+
+  ganti(buat("h2", "⚖️ Penghakiman"),
+    buat("p", "Pilih pelaku dan <b>satu bukti terkuat</b>. Kalau salah, ulang dari awal dan semua catatan hilang."),
+    wadah);
+  gambar();
+}
+
+function kalah() {
+  ganti(buat("h2", "💀 Vonis Gagal"),
+    buat("div", "<p>Nama atau buktinya nggak cukup kuat. Pelaku lolos, dan arwah Moreno gentayangan lagi.</p>", "kartu"),
+    tombol("🔁 Ulang dari Awal", mulai));
+}
+
+function menang() {
+  const ada = LINK_HADIAH.startsWith("https://");
+  const hadiah = buat(ada ? "a" : "p", ada ? "🎁 Buka DANA Kaget" : "Link hadiah belum dipasang.", ada ? "tombol" : "");
+  if (ada) { hadiah.href = LINK_HADIAH; hadiah.target = "_blank"; hadiah.rel = "noopener noreferrer"; }
+  ganti(buat("h2", "🏆 Benar, pelakunya Gebi!"),
+    buat("div", `<p>Gebi mengaku seharian nggak ke perpustakaan, tapi ia tahu soal <b>vas biru</b>.</p>
+    <p>Vas itu baru ditaruh Sea jam 22.00, dibawa tertutup, dan dirahasiakan. Pecahannya tersembunyi di belakang rak. Setelah Moreno ditemukan, perpustakaan langsung dikunci Faru. Jadi Gebi pasti ada di sana setelah jam 22.00, dan ia berbohong.</p>
+    <p>Gebi: "Aku cuma mau lihat daget duluan..." Arwah Moreno: "SABAR NAPA!" 👻</p>`, "kartu"),
+    hadiah);
+}
+
+function mulai() {
+  punya = {};
+  ganti(buat("div", `<p><b>Moreno</b> ditemukan tak bernyawa di perpustakaan pukul 23.00, padahal ia janji mau bagi daget.</p>
+    <p>Kamu adalah <b>arwah Moreno</b>. Ingatanmu hilang. Entah bagaimana, sembilan temanmu bisa mendengar pertanyaanmu.</p>
+    <h2>⚖️ Aturan</h2>
+    <p>1. Pelakunya <b>satu orang</b>.<br>2. Yang tidak bersalah <b>selalu jujur</b>, tapi bisa punya rahasia atau salah menduga. Hanya pelaku yang bisa berbohong.<br>3. Dengarkan baik-baik. Hal kecil bisa penting.</p>`, "kartu"),
+    tombol("🔍 Mulai Menyelidiki", peta));
+}
+mulai();
+</script>
+</body>
+</html>
